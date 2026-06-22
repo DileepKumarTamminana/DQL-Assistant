@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DQL AI Assistant — Documentum Query Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+<!-- ========================================================
+     HEADER
+======================================================== -->
+<header class="app-header">
+  <div class="container-xl">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M3 5h14M3 10h9M3 15h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="16" cy="14" r="3.5" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M18.5 16.5l1.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">DQL AI Assistant</span>
+          <span class="brand-tag">Documentum Query Generator</span>
+        </div>
+      </div>
+      <nav class="header-nav" aria-label="Quick reference">
+        <button class="nav-pill" onclick="scrollTo('historySection')">History</button>
+        <a class="nav-pill" href="#" onclick="showCheatSheet(event)">Object Types</a>
+      </nav>
+    </div>
+  </div>
+</header>
+
+<!-- ========================================================
+     MAIN
+======================================================== -->
+<main class="app-main">
+  <div class="container-xl">
+
+    <!-- ---- Input card ---- -->
+    <section class="card-surface mb-4" aria-labelledby="inputHeading">
+      <div class="card-surface-header">
+        <h1 class="section-title" id="inputHeading">Generate DQL query</h1>
+        <p class="section-sub">Describe what you need in plain English and get a ready-to-use Documentum DQL statement.</p>
+      </div>
+
+      <!-- Example pills -->
+      <div class="example-row mb-3" role="list" aria-label="Example queries">
+        <button class="example-pill" role="listitem" onclick="useExample(this)">Show all active users</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">Documents modified in last 90 days</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">All users in Finance group</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">Find currently running workflows</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">Show documents owned by Kumar</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">List all ACL objects</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">Documents created in last 30 days</button>
+        <button class="example-pill" role="listitem" onclick="useExample(this)">Show all cabinets</button>
+      </div>
+
+      <!-- Input row -->
+      <div class="input-group-custom">
+        <label for="nlQuery" class="visually-hidden">Describe your query</label>
+        <textarea
+          id="nlQuery"
+          class="query-textarea"
+          rows="3"
+          placeholder="e.g. Show all inactive users in the Finance group…"
+          maxlength="1000"
+          aria-describedby="charCount"
+          oninput="onInputChange()"
+        ></textarea>
+        <div class="input-footer">
+          <span id="charCount" class="char-count" aria-live="polite">0 / 1000</span>
+          <button id="generateBtn" class="btn-generate" onclick="generateDQL()" disabled aria-busy="false">
+            <span class="btn-label">Generate DQL</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Alert banner (shown on error or warning) -->
+      <div id="alertBanner" class="alert-banner" role="alert" aria-live="assertive" style="display:none;"></div>
+    </section>
+
+    <!-- ---- Output card (hidden until first result) ---- -->
+    <section id="outputSection" class="card-surface mb-4" aria-labelledby="outputHeading" style="display:none;">
+      <div class="card-surface-header">
+        <h2 class="section-title" id="outputHeading">Query result</h2>
+        <div id="riskBadge" class="risk-badge" aria-label="Risk level"></div>
+      </div>
+
+      <!-- DQL block -->
+      <div class="dql-block">
+        <div class="dql-block-header">
+          <span class="dql-label">Generated DQL</span>
+          <button class="btn-copy" onclick="copyQuery()" aria-label="Copy DQL to clipboard">
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+              <rect x="5" y="5" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M10 5V3a1 1 0 00-1-1H3a1 1 0 00-1 1v6a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span id="copyLabel">Copy</span>
+          </button>
+        </div>
+        <pre id="dqlOutput" class="dql-code" aria-label="Generated DQL query"></pre>
+      </div>
+
+      <!-- Tabs -->
+      <div class="result-tabs" role="tablist" aria-label="Query details">
+        <button class="result-tab active" role="tab" aria-selected="true"  aria-controls="tabExpl"  id="btnExpl"  onclick="switchTab('Expl')">Explanation</button>
+        <button class="result-tab"        role="tab" aria-selected="false" aria-controls="tabRisk"  id="btnRisk"  onclick="switchTab('Risk')">Risk assessment</button>
+        <button class="result-tab"        role="tab" aria-selected="false" aria-controls="tabOpt"   id="btnOpt"   onclick="switchTab('Opt')">Optimization</button>
+      </div>
+
+      <div id="tabExpl" role="tabpanel" aria-labelledby="btnExpl" class="tab-panel active">
+        <p id="explanationText" class="result-text"></p>
+      </div>
+      <div id="tabRisk" role="tabpanel" aria-labelledby="btnRisk" class="tab-panel" hidden>
+        <div id="riskDetail" class="risk-detail"></div>
+      </div>
+      <div id="tabOpt" role="tabpanel" aria-labelledby="btnOpt" class="tab-panel" hidden>
+        <div id="suggestionDetail" class="suggestion-detail"></div>
+      </div>
+    </section>
+
+    <!-- ---- History section ---- -->
+    <section id="historySection" class="card-surface" aria-labelledby="historyHeading">
+      <div class="card-surface-header">
+        <h2 class="section-title" id="historyHeading">Query history</h2>
+        <div class="history-actions">
+          <button class="nav-pill" onclick="loadHistory()" aria-label="Refresh history">Refresh</button>
+          <button class="nav-pill" onclick="clearHistory()" aria-label="Clear all history">Clear</button>
+        </div>
+      </div>
+      <div id="historyBody">
+        <p class="empty-state">No queries yet. Generate your first DQL above.</p>
+      </div>
+    </section>
+
+  </div><!-- /container -->
+</main>
+
+<!-- ========================================================
+     CHEAT SHEET MODAL
+======================================================== -->
+<div id="cheatSheet" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="csTitle" style="display:none;" onclick="closeCheatSheet(event)">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="csTitle">Documentum object types</h3>
+      <button onclick="closeCheatSheet()" class="modal-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <table class="ref-table" aria-label="Documentum object types reference">
+        <thead><tr><th>Object type</th><th>Description</th><th>Key attributes</th></tr></thead>
+        <tbody>
+          <tr><td>dm_document</td><td>Content files and documents</td><td>object_name, owner_name, r_creation_date, r_modify_date</td></tr>
+          <tr><td>dm_folder</td><td>Folder objects</td><td>object_name, r_folder_path</td></tr>
+          <tr><td>dm_cabinet</td><td>Top-level cabinet</td><td>object_name, owner_name</td></tr>
+          <tr><td>dm_user</td><td>Repository users</td><td>user_name, user_state (0=active, 1=inactive)</td></tr>
+          <tr><td>dm_group</td><td>User groups</td><td>group_name, users_names, groups_names</td></tr>
+          <tr><td>dm_acl</td><td>Access Control Lists</td><td>object_name, acl_class (0=regular, 1=system)</td></tr>
+          <tr><td>dm_workflow</td><td>Workflow instances</td><td>object_name, runtime_state (0=running, 1=suspended)</td></tr>
+          <tr><td>dm_process</td><td>Workflow process definitions</td><td>object_name, owner_name</td></tr>
+          <tr><td>dm_job</td><td>Scheduled jobs</td><td>object_name, is_inactive, start_date</td></tr>
+          <tr><td>dm_method</td><td>Server methods</td><td>object_name, method_type</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     FOOTER
+======================================================== -->
+<footer class="app-footer">
+  <div class="container-xl">
+    <p>DQL AI Assistant — offline knowledge base &nbsp;·&nbsp; Always review generated queries before running in production.</p>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
